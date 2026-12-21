@@ -5,9 +5,11 @@ import PasswordField from '../../components/common/PasswordField'
 import SubmitButton from '../../components/common/SubmitButton'
 import useForm from '../../hooks/useForm'
 import useAuth from '../../context/useAuth'
+import useNotification from '../../context/useNotification'
 import authService from '../../services/authService'
 import { email, required } from '../../services/validators'
 import { ROUTES } from '../../config/routes'
+import appConfig from '../../config/appConfig'
 
 /** UC-01 Sign in. */
 export default function LoginPage() {
@@ -15,6 +17,14 @@ export default function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const redirectTo = location.state?.from?.pathname || ROUTES.home
+  const { notify } = useNotification()
+
+  // Demo mode only: back to the original sample tickets
+  const resetDemo = async () => {
+    const { resetDemoData } = await import('../../mocks/mockServer')
+    resetDemoData()
+    notify('Demo data restored.')
+  }
 
   const { formError, submitting, handleSubmit, field } = useForm(
     { email: '', password: '' },
@@ -32,6 +42,13 @@ export default function LoginPage() {
     <AuthLayout title="Sign in" subtitle="Use your university email and password">
       <Box component="form" onSubmit={handleSubmit} noValidate>
         <Stack spacing={1}>
+          {appConfig.useMocks && (
+            <Alert severity="info">
+              Demo mode: all data is synthetic sample data. Sign in as <strong>student1@demo.smarthelpdesk.test</strong> (student)
+              or <strong>it.agent@demo.smarthelpdesk.test</strong> (IT agent), password <strong>Demo@12345</strong>.{' '}
+              <Link component="button" type="button" variant="body2" onClick={resetDemo}>Reset demo data</Link>
+            </Alert>
+          )}
           {location.state?.message && <Alert severity="success">{location.state.message}</Alert>}
           {formError && <Alert severity="error">{formError}</Alert>}
           <TextField label="Email" type="email" autoComplete="email" autoFocus {...field('email')} />

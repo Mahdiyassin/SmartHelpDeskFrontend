@@ -9,6 +9,11 @@ const apiClient = axios.create({
   timeout: 30000,
 })
 
+// Demo mode: requests are answered in the browser by src/mocks (loaded only in this mode)
+if (appConfig.useMocks) {
+  apiClient.defaults.adapter = async (config) => (await import('../mocks/mockServer')).mockAdapter(config)
+}
+
 let onUnauthorized = () => {}
 
 /** Set by the AuthProvider: what to do when the session ends (sign out). */

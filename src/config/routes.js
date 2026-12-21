@@ -17,6 +17,7 @@ export const ROUTES = {
   // Student tickets ("/tickets/:id" is also the link in the backend emails: ClientApp TicketPath)
   myTickets: '/tickets',
   newTicket: '/tickets/new',
+  ticketSubmitted: '/tickets/:id/submitted',
   ticket: '/tickets/:id',
   // Support staff
   queue: '/queue',
@@ -27,6 +28,7 @@ export const ROUTES = {
 }
 
 export const ticketPath = (id) => `/tickets/${id}`
+export const ticketSubmittedPath = (id) => `/tickets/${id}/submitted`
 export const queueTicketPath = (id) => `/queue/${id}`
 
 // Backend API endpoints

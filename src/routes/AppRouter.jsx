@@ -23,6 +23,7 @@ const PrioritiesPage = lazy(() => import('../pages/masterData/PrioritiesPage'))
 const SlaPoliciesPage = lazy(() => import('../pages/masterData/SlaPoliciesPage'))
 const MyTicketsPage = lazy(() => import('../pages/tickets/MyTicketsPage'))
 const NewTicketPage = lazy(() => import('../pages/tickets/NewTicketPage'))
+const TicketSubmittedPage = lazy(() => import('../pages/tickets/TicketSubmittedPage'))
 const TicketDetailsPage = lazy(() => import('../pages/tickets/TicketDetailsPage'))
 const QueuePage = lazy(() => import('../pages/agent/QueuePage'))
 const AgentTicketPage = lazy(() => import('../pages/agent/AgentTicketPage'))
@@ -57,6 +58,7 @@ export default function AppRouter() {
             <Route element={<ProtectedRoute roles={STUDENT_ROLES} />}>
               <Route path={ROUTES.myTickets} element={<MyTicketsPage />} />
               <Route path={ROUTES.newTicket} element={<NewTicketPage />} />
+              <Route path={ROUTES.ticketSubmitted} element={<TicketSubmittedPage />} />
               <Route path={ROUTES.ticket} element={<TicketDetailsPage />} />
             </Route>
 

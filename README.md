@@ -1,29 +1,90 @@
-# Smart Helpdesk — Web (React)
+# University Smart Helpdesk — Front end
 
-React + Vite (JavaScript/JSX) + Material UI client for the SmartHelpDesk API.
+CSCI490 Senior Project, Lebanese International University (LIU)  
+Instructor: Dr. Haydar Moussalem
+
+React client of the University Smart Helpdesk: students submit and track tickets, support agents answer them with cited AI suggestions, and admins manage users, master data, the knowledge base and analytics. It works with the backend API (separate repository, `SmartHelpDesk`) or, in demo mode, with synthetic sample data and no backend.
+
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md) | Implementation notes: setup, structure, reusable components, screens, validation and feedback, accessibility, responsive layout, API contract and demo mode, user journeys |
+| [docs/STORYBOARD.md](docs/STORYBOARD.md) | Storyboard frames from the use cases, navigation map, differences from the storyboard with reasons |
+| [docs/screenshots](docs/screenshots) | Screens of the two journeys at phone, tablet and desktop sizes |
+| `tests/journeys.cjs` | Automated journeys, keyboard and responsive checks, axe-core accessibility scan |
 
 ## Run
-1. Start the backend (`SmartHelpDesk.API`, http://localhost:5099).
-2. `npm install`
-3. `npm run dev` → http://localhost:5173
+
+Prerequisites: Node.js 20+.
+
+```bash
+npm install
+npm run dev:mock     # demo mode: synthetic sample data, no backend → http://localhost:5173
+npm run dev          # with the backend API running at http://localhost:5099
+```
+
+Demo accounts (synthetic data, password `Demo@12345`): `student1@demo.smarthelpdesk.test` (student), `it.agent@demo.smarthelpdesk.test` (IT support agent). The sign-in page shows them in demo mode, with a "Reset demo data" link.
+
+Other commands: `npm run lint`, `npm run build`, `npm run test:e2e` (app running; first `npx playwright install chromium`).
 
 ## Settings
-`.env.development` (see `.env.example`):
-- `VITE_API_BASE_URL` – backend URL
-- `VITE_DEV_PORT` – dev server port (must match the backend `Cors:AllowedOrigins` and `ClientApp:BaseUrl`)
+
+`.env.development` (real API) and `.env.mock` (demo mode); see `.env.example`. Only public values — everything in `VITE_*` is visible in the browser, so no secrets go here.
+
+| Variable | Meaning |
+|---|---|
+| `VITE_API_BASE_URL` | Backend URL (`http://localhost:5099`) |
+| `VITE_DEV_PORT` | Dev server port (must match the backend `Cors:AllowedOrigins` and `ClientApp:BaseUrl`) |
+| `VITE_USE_MOCKS` | `true` = demo mode (`src/mocks`) |
 
 ## Screens by role
-- **Student**: My tickets, New ticket (with files), ticket page (replies with cited source, follow-up, mark resolved)
-- **Agent**: Ticket queue (team, priority, SLA), ticket workspace (AI suggestion, reply with source, category/priority correction, reassign, close), Knowledge base (read)
-- **Admin / SuperAdmin**: everything above + Knowledge base editing, Analytics (tickets and AI models), Users, Master data
 
-## Folders (src)
-- `pages` – one component per route (auth, profile, users…)
-- `components` – reusable UI (layout, common, users dialogs/filters)
-- `styles` – MUI theme and global CSS
-- `assets` – images and icons
-- `config` – app settings, route paths, roles
-- `services` – API client (axios) and one service per backend controller
-- `context` – auth and notification state
-- `routes` – router and route guards
-- `hooks` – form helper and API loading hooks
+- **Student**: New ticket → confirmation, My tickets, ticket page (reply with cited source, follow-up, mark resolved)
+- **Agent**: Ticket queue (team, priority, SLA), ticket workspace (AI suggestion, reply with source, correct category/priority, reassign, close), Knowledge base (read)
+- **Admin**: everything above + Knowledge base editing, Analytics, Users, Master data
+
+## Team
+
+| Member | Contributions |
+|---|---|
+| Mahdi Yassine | Front-end architecture and project setup, screens and storyboard navigation, API integration and demo mode, testing of the user journeys |
+| Mahdi Al-Jabali | Reusable components, forms with validation and feedback states, accessibility and responsive layout, storyboard and implementation documentation |
+
+## Third-party libraries
+
+| Library | License | Used for |
+|---|---|---|
+| React, React DOM 19 | MIT | UI |
+| React Router 7 | MIT | Routing |
+| Material UI 9, MUI Icons, Emotion | MIT | Components, icons, styling |
+| Axios | MIT | HTTP client |
+| Recharts 3 | MIT | Analytics charts |
+| Vite 8, ESLint | MIT | Build and linting |
+| Playwright | Apache-2.0 | End-to-end journeys |
+| axe-core | MPL-2.0 | Accessibility checks |
+
+Icons: Material Icons (Apache-2.0), through MUI. No other third-party images or assets are used.
+
+## References
+
+- WCAG 2.1 (W3C): https://www.w3.org/TR/WCAG21/
+- MUI documentation — accessibility, breakpoints, theming: https://mui.com/material-ui/
+- React Router documentation: https://reactrouter.com
+- GOV.UK Design System — error summary pattern: https://design-system.service.gov.uk/components/error-summary/
+- Deque axe-core rules: https://github.com/dequelabs/axe-core
+- Project deliverables: Use Cases (Deliverable 3), ERD (Deliverable 5), Project Description
+
+## Use of AI tools (disclosure)
+
+The work was split into two parts:
+
+**1. Planning and design — by the team**
+
+- Screens and storyboard from our use cases, navigation by role, and the user journeys to demonstrate.
+- Front-end structure (pages, components, styles, assets), the choice of React, Material UI and the API-first approach.
+- Validation rules, feedback states and the review and testing of each screen.
+
+**2. Code generation — by an AI assistant**
+
+The source code was generated by **Claude (Anthropic)**, used through the Claude desktop app, following the team's design and plan: React screens and components, demo mode, automated journey tests and documentation.

@@ -1,5 +1,6 @@
 import { Box, Divider, Paper, Stack, Typography } from '@mui/material'
-import { PriorityChip, SlaChip, TicketStatusChip } from './TicketChips'
+import { PriorityChip, SlaChip } from './TicketChips'
+import StatusBadge from './StatusBadge'
 import { formatDateTime } from '../../services/format'
 
 const Row = ({ label, children }) => (
@@ -15,7 +16,7 @@ export default function TicketInfo({ ticket, showStudent, children }) {
     <Paper variant="outlined" sx={{ p: 2 }}>
       <Stack spacing={1.5}>
         <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
-          <TicketStatusChip status={ticket.status} />
+          <StatusBadge status={ticket.status} />
           <SlaChip slaDueAt={ticket.slaDueAt} isOverdue={ticket.isOverdue} status={ticket.status} />
         </Stack>
         <Row label="Category">

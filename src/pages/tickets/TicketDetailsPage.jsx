@@ -86,7 +86,8 @@ export default function TicketDetailsPage() {
               <Paper variant="outlined" sx={{ p: 2 }}>
                 <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 1 }}>Send a follow-up</Typography>
                 <Stack spacing={1.5}>
-                  <TextField multiline minRows={3} placeholder="Write your message…" value={reply} onChange={(e) => setReply(e.target.value)} disabled={busy} />
+                  <TextField id="follow-up-message" label="Your message" multiline minRows={3} value={reply} onChange={(e) => setReply(e.target.value)} disabled={busy}
+                    helperText="Add details or say what did not work. You can also attach files." />
                   <FilePicker files={files} onChange={setFiles} disabled={busy} maxFiles={Math.max(0, 5 - ticket.attachments.length)} />
                   <Box>
                     <Button variant="contained" onClick={sendFollowUp} disabled={busy || (!reply.trim() && files.length === 0)}>

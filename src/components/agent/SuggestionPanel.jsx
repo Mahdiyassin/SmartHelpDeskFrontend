@@ -69,7 +69,7 @@ export default function SuggestionPanel({ suggestion, busy, onUseDraft, onRefres
             <Button size="small" variant={suggestion.feedback?.isUseful === false ? 'contained' : 'outlined'} color="error" disabled={busy}
               startIcon={suggestion.feedback?.isUseful === false ? <ThumbDownIcon /> : <ThumbDownOutlinedIcon />}
               onClick={() => onRate(false, comment)}>Not useful</Button>
-            <TextField size="small" placeholder="Comment (optional)" value={comment} onChange={(e) => setComment(e.target.value)} slotProps={{ htmlInput: { maxLength: 500 } }} sx={{ flex: 1 }} />
+            <TextField size="small" label="Comment (optional)" value={comment} onChange={(e) => setComment(e.target.value)} slotProps={{ htmlInput: { maxLength: 500 } }} sx={{ flex: 1 }} />
           </Stack>
           {suggestion.feedback && (
             <Typography variant="caption" color="text.secondary">Rated by {suggestion.feedback.agentName}{suggestion.feedback.comment ? `: "${suggestion.feedback.comment}"` : ''}</Typography>

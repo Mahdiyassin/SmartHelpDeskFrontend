@@ -2,6 +2,7 @@ import { Avatar, Box, Link, Paper, Stack, Typography } from '@mui/material'
 import { alpha } from '@mui/material/styles'
 import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined'
 import { formatDateTime } from '../../services/format'
+import { visuallyHidden } from '../../styles/a11y'
 
 const initials = (name) => (name || '?').split(' ').filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join('')
 
@@ -21,11 +22,11 @@ export default function MessageThread({ ticket, viewer }) {
         const mine = viewer === 'student' ? message.isFromStudent : !message.isFromStudent
         return (
           <Stack key={message.id} direction={mine ? 'row-reverse' : 'row'} spacing={1.5} sx={{ alignItems: 'flex-start' }}>
-            <Avatar sx={{ width: 34, height: 34, fontSize: 14, bgcolor: message.isFromStudent ? 'secondary.main' : 'primary.main' }}>
+            <Avatar aria-hidden="true" sx={{ width: 34, height: 34, fontSize: 14, bgcolor: message.isFromStudent ? 'secondary.main' : 'primary.main' }}>
               {initials(message.senderName)}
             </Avatar>
-            <Paper variant="outlined" sx={{ p: 2, maxWidth: { xs: '100%', md: '78%' }, bgcolor: mine ? (theme) => alpha(theme.palette.primary.main, 0.06) : 'background.paper', borderColor: mine ? 'primary.light' : 'divider' }}>
-              <Stack direction="row" spacing={1} sx={{ justifyContent: 'space-between', mb: 0.5 }}>
+            <Paper variant="outlined" sx={{ p: 2, minWidth: 0, overflowWrap: 'anywhere', maxWidth: { xs: 'calc(100% - 46px)', md: '78%' }, bgcolor: mine ? (theme) => alpha(theme.palette.primary.main, 0.06) : 'background.paper', borderColor: mine ? 'primary.light' : 'divider' }}>
+              <Stack direction="row" spacing={1} useFlexGap sx={{ justifyContent: 'space-between', flexWrap: 'wrap', mb: 0.5 }}>
                 <Typography variant="subtitle2">{message.senderName}{message.isFromStudent ? '' : ' · Support'}</Typography>
                 <Typography variant="caption" color="text.secondary">{formatDateTime(message.createdAt)}</Typography>
               </Stack>
@@ -39,6 +40,7 @@ export default function MessageThread({ ticket, viewer }) {
                   </Stack>
                   <Link href={message.citedSource.sourceUrl} target="_blank" rel="noopener noreferrer" sx={{ fontWeight: 600 }}>
                     {message.citedSource.articleTitle}
+                    <Box component="span" sx={visuallyHidden}> (opens in a new tab)</Box>
                   </Link>
                 </Box>
               )}
