@@ -1,0 +1,146 @@
+import { useState } from 'react'
+import { Link as RouterLink, useParams } from 'react-router-dom'
+import { Alert, Button, Paper, Stack, Typography } from '@mui/material'
+import Grid from '@mui/material/Grid'
+import ArrowBackIcon from '@mui/icons-material/ArrowBack'
+import PageHeader from '../../components/common/PageHeader'
+import PageLoader from '../../components/common/PageLoader'
+import MessageThread from '../../components/tickets/MessageThread'
+import AttachmentList from '../../components/tickets/AttachmentList'
+import TicketHistory from '../../components/tickets/TicketHistory'
+import TicketInfo from '../../components/tickets/TicketInfo'
+import SuggestionPanel from '../../components/agent/SuggestionPanel'
+import ReplyBox from '../../components/agent/ReplyBox'
+import TicketActions from '../../components/agent/TicketActions'
+import PredictionList from '../../components/agent/PredictionList'
+import useApiData from '../../hooks/useApiData'
+import useAuth from '../../context/useAuth'
+import useNotification from '../../context/useNotification'
+import { agentService } from '../../services/ticketsService'
+import { parseApiError } from '../../services/apiClient'
+import { ROUTES } from '../../config/routes'
+
+/** UC-06 / UC-07 / UC-08: one ticket with the AI suggestion, the reply box and the staff actions. */
+export default function AgentTicketPage() {
+  const { id } = useParams()
+  const { user } = useAuth()
+  const { notify } = useNotification()
+  const { data: ticket, loading, error, status, setData } = useApiData(agentService.getTicket, id)
+  const [busy, setBusy] = useState(false)
+  const [body, setBody] = useState('')
+  const [citedPassageId, setCitedPassageId] = useState('')
+  const [replyError, setReplyError] = useState(null)
+
+  if (loading && !ticket) return <PageLoader />
+  if (error && !ticket) {
+    return (
+      <>
+        <Button component={RouterLink} to={ROUTES.queue} startIcon={<ArrowBackIcon />} sx={{ mb: 1 }}>Queue</Button>
+        <Alert severity={status === 403 ? 'warning' : 'error'}>{error}</Alert>
+      </>
+    )
+  }
+
+  /** Runs an action; the response (updated ticket) replaces the page data. Returns true on success. */
+  const run = async (action, success, apply = setData) => {
+    setBusy(true)
+    try {
+      const result = await action()
+      apply(result)
+      if (success) notify(success)
+      return true
+    } catch (err) {
+      notify(parseApiError(err).message, 'error')
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const keepSuggestion = (updated) => setData({ ...updated, suggestion: updated.suggestion ?? ticket.suggestion })
+  const setSuggestion = (suggestion) => setData({ ...ticket, suggestion })
+
+  const sources = ticket.suggestion?.items ?? []
+
+  const send = async () => {
+    // UC-08 3a: empty reply is blocked
+    if (!body.trim()) {
+      setReplyError('The reply cannot be empty.')
+      return
+    }
+    setReplyError(null)
+    const ok = await run(
+      () => agentService.reply(ticket.id, { body: body.trim(), citedPassageId: citedPassageId || null }),
+      'Reply sent. The student was notified by email.',
+      keepSuggestion,
+    )
+    if (ok) {
+      setBody('')
+      setCitedPassageId('')
+    }
+  }
+
+  const applyDraft = (suggestion) => {
+    setBody(suggestion.draftReply ?? '')
+    setCitedPassageId(suggestion.items[0]?.passageId ?? '')
+    setReplyError(null)
+  }
+
+  const reassign = (input) => run(() => agentService.reassign(ticket.id, input), 'Ticket reassigned.', keepSuggestion)
+
+  return (
+    <>
+      <Button component={RouterLink} to={ROUTES.queue} startIcon={<ArrowBackIcon />} sx={{ mb: 1 }}>Queue</Button>
+      <PageHeader title={`#${ticket.id} · ${ticket.subject}`} subtitle={`From ${ticket.student.fullName}`} />
+
+      {ticket.needsTriage && (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          The AI was not confident about this ticket. Set the right category so it reaches the right team.
+        </Alert>
+      )}
+
+      <Grid container spacing={2}>
+        <Grid size={{ xs: 12, lg: 8 }}>
+          <Stack spacing={2}>
+            <MessageThread ticket={ticket} viewer="staff" />
+            {ticket.status !== 'Closed' && (
+              <>
+                <SuggestionPanel suggestion={ticket.suggestion} busy={busy} onUseDraft={applyDraft}
+                  onRefresh={() => run(() => agentService.refreshSuggestion(ticket.id), 'New suggestion ready.', setSuggestion)}
+                  onRate={(isUseful, comment) => run(() => agentService.rateSuggestion(ticket.id, ticket.suggestion.id, { isUseful, comment: comment || null }), 'Thanks for the rating.', setSuggestion)} />
+                <ReplyBox body={body} onBodyChange={setBody} citedPassageId={citedPassageId} onCitedChange={setCitedPassageId}
+                  sources={sources} busy={busy} error={replyError} onSend={send} />
+              </>
+            )}
+            {ticket.status === 'Closed' && <Alert severity="info">This ticket is closed.</Alert>}
+          </Stack>
+        </Grid>
+
+        <Grid size={{ xs: 12, lg: 4 }}>
+          <Stack spacing={2}>
+            <TicketInfo ticket={ticket} showStudent>
+              <TicketActions ticket={ticket} currentUserId={user?.id} busy={busy}
+                onClaim={() => run(() => agentService.claim(ticket.id), 'The ticket is assigned to you.', keepSuggestion)}
+                onCategory={(categoryId) => run(() => agentService.correctCategory(ticket.id, categoryId), 'Category corrected.', keepSuggestion)}
+                onUrgency={(urgencyId) => run(() => agentService.correctUrgency(ticket.id, urgencyId), 'Priority corrected.', keepSuggestion)}
+                onReassign={reassign}
+                onClose={() => run(() => agentService.close(ticket.id), 'Ticket closed.', keepSuggestion)} />
+            </TicketInfo>
+            <Paper variant="outlined" sx={{ p: 2 }}>
+              <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 1 }}>AI classification</Typography>
+              <PredictionList predictions={ticket.predictions} />
+            </Paper>
+            <Paper variant="outlined" sx={{ p: 2 }}>
+              <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 1 }}>Files</Typography>
+              <AttachmentList attachments={ticket.attachments} />
+            </Paper>
+            <Paper variant="outlined" sx={{ p: 2 }}>
+              <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 1.5 }}>History</Typography>
+              <TicketHistory events={ticket.history} />
+            </Paper>
+          </Stack>
+        </Grid>
+      </Grid>
+    </>
+  )
+}
