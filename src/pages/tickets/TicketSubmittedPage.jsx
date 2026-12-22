@@ -78,7 +78,7 @@ export default function TicketSubmittedPage() {
         {triage && (
           // UC-02 5a / UC-05 2a
           <Alert severity="info" sx={{ width: '100%' }}>
-            Your ticket could not be classified automatically. A support agent will review it and send it to the right team.
+            A support agent will review your ticket and send it to the right team.
           </Alert>
         )}
 

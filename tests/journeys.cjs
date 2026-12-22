@@ -149,7 +149,9 @@ async function signOut(page) {
   const ticketTitle = await heading.innerText()
   check('Confirmation: ticket number shown', true, ticketTitle)
   check('Confirmation: heading has the focus', await page.evaluate(() => document.activeElement?.tagName === 'H1'))
-  check('Confirmation: routed to IT Support', await page.getByText(/IT Support/).first().isVisible())
+  // AI turned off (Ai:Enabled = false): every new ticket goes to manual triage
+  check('Confirmation: sent to General Support for triage', await page.getByText(/General Support/).first().isVisible()
+    && await page.getByText('A support agent will review your ticket').isVisible())
   await scan(page, 'ticket-submitted')
   await shot(page, 'j1-07-confirmation')
 
@@ -162,11 +164,11 @@ async function signOut(page) {
   const ticketId = ticketUrl.split('/').pop()
   await signOut(page)
 
-  // ===== Journey 2: agent answers the ticket with the AI suggestion (desktop) =====
+  // ===== Journey 2: an agent sorts the ticket (triage) and answers it (desktop) =====
   await signIn(page, AGENT)
   await page.getByRole('link', { name: 'Ticket queue' }).first().click()
   await page.getByRole('table', { name: 'Ticket queue' }).waitFor()
-  check('Queue: new ticket is listed', await page.getByRole('link', { name: /Cannot connect to the campus Wi-Fi/ }).isVisible())
+  check('Queue: triage ticket is listed for an IT agent', await page.getByRole('link', { name: /Cannot connect to the campus Wi-Fi/ }).isVisible())
   await scan(page, 'queue')
   await shot(page, 'j2-01-queue-desktop')
 
@@ -175,9 +177,20 @@ async function signOut(page) {
   await page.keyboard.press('Enter')
   await page.getByRole('heading', { level: 1, name: new RegExp(`#${ticketId}`) }).waitFor()
   check('Queue: row opens with Enter', true)
-  await page.getByText(/Suggested answer|AI suggestion/i).first().waitFor()
+  await page.getByText('This ticket needs triage').waitFor()
+  check('Ticket: AI panels hidden (AI off)', !(await page.getByText('AI suggestion').isVisible()) && !(await page.getByText('AI classification').isVisible()))
   await scan(page, 'agent-ticket')
   await shot(page, 'j2-02-agent-ticket')
+
+  // Sort it: choose the category → confirmation → it moves to IT Support (the agent's team) and stays open
+  await page.getByRole('combobox', { name: 'Correct category' }).click()
+  await page.getByRole('option', { name: 'Wi-Fi and network' }).click()
+  await page.getByRole('dialog').getByText(/belongs to IT Support/).waitFor()
+  check('Category: confirmation says where the ticket goes', true)
+  await shot(page, 'j2-02b-category-confirm')
+  await page.getByRole('dialog').getByRole('button', { name: 'Move to IT Support' }).click()
+  await page.getByText('Category corrected.').waitFor()
+  check('Category: triage cleared, ticket stays open', !(await page.getByText('This ticket needs triage').isVisible()))
 
   // Empty reply is blocked (UC-08 3a)
   await page.getByRole('button', { name: 'Send reply' }).click()
@@ -186,14 +199,24 @@ async function signOut(page) {
   check('Reply: focus back on the reply', await page.evaluate(() => document.activeElement?.id === 'field-reply'))
   await shot(page, 'j2-03-empty-reply')
 
-  await page.getByRole('button', { name: /Use draft/i }).click()
-  const draft = await page.locator('#field-reply').inputValue()
-  check('Reply: draft copied from suggestion', draft.length > 20)
+  await page.locator('#field-reply').fill('Hello Sara,\n\nPlease forget the campus network on your laptop and connect again with your university account.\n\nBest regards,\nIvan')
   await page.getByRole('button', { name: 'Send reply' }).click()
   await page.getByText(/Reply sent|sent to the student/i).first().waitFor({ timeout: 5000 }).catch(() => {})
   await page.waitForTimeout(800)
   check('Reply: status is Answered', await page.getByText('Answered').first().isVisible())
   await shot(page, 'j2-04-reply-sent')
+
+  // A category of another team moves the ticket away: confirm, then back to the queue with a message (no dead page)
+  if (!REAL) {
+    await page.goto(`${BASE}/queue/1005`)
+    await page.getByText('This ticket needs triage').waitFor()
+    await page.getByRole('combobox', { name: 'Correct category' }).click()
+    await page.getByRole('option', { name: 'Tuition and payments' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Move to Finance' }).click()
+    await page.waitForURL(/\/queue$/)
+    check('Category to another team: back to the queue with a message', await page.getByText(/moved to Finance/).first().isVisible())
+    await shot(page, 'j2-05-moved-to-other-team')
+  }
   await signOut(page)
 
   // ===== Journey 1 (continued) on a phone: student reads the answer and resolves =====

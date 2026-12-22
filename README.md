@@ -40,8 +40,8 @@ Other commands: `npm run lint`, `npm run build`, `npm run test:e2e` (app running
 
 ## Screens by role
 
-- **Student**: New ticket → confirmation, My tickets, ticket page (reply with cited source, follow-up, mark resolved)
-- **Agent**: Ticket queue (team, priority, SLA), ticket workspace (AI suggestion, reply with source, correct category/priority, reassign, close), Knowledge base (read)
+- **Student**: New ticket → confirmation, My tickets, ticket page (read the reply, follow-up, mark resolved)
+- **Agent**: Ticket queue (team + tickets waiting for triage, priority, SLA), ticket workspace (AI suggestion when the AI is on — choose which answer to draft from; reply; correct category/priority with confirmation; reassign; close), Knowledge base (read, internal only)
 - **Admin**: everything above + Knowledge base editing, Analytics, Users, Master data
 
 ## Team

@@ -3,6 +3,10 @@
 
 export const DEMO_PASSWORD = 'Demo@12345'
 
+// Same as the backend setting Ai:Enabled. false = no classification (new tickets go to manual triage)
+// and no suggested answers.
+export const AI_ENABLED = false
+
 export const teams = [
   { id: 1, name: 'General Support' },
   { id: 2, name: 'IT Support' },

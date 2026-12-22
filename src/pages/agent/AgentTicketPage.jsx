@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link as RouterLink, useParams } from 'react-router-dom'
+import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom'
 import { Alert, Button, Paper, Stack, Typography } from '@mui/material'
 import Grid from '@mui/material/Grid'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
@@ -13,17 +13,20 @@ import SuggestionPanel from '../../components/agent/SuggestionPanel'
 import ReplyBox from '../../components/agent/ReplyBox'
 import TicketActions from '../../components/agent/TicketActions'
 import PredictionList from '../../components/agent/PredictionList'
+import { buildDraft } from '../../components/agent/draftReply'
 import useApiData from '../../hooks/useApiData'
 import useAuth from '../../context/useAuth'
 import useNotification from '../../context/useNotification'
 import { agentService } from '../../services/ticketsService'
 import { parseApiError } from '../../services/apiClient'
 import { ROUTES } from '../../config/routes'
+import { ADMIN_ROLES, hasAnyRole } from '../../config/roles'
 
 /** UC-06 / UC-07 / UC-08: one ticket with the AI suggestion, the reply box and the staff actions. */
 export default function AgentTicketPage() {
   const { id } = useParams()
   const { user } = useAuth()
+  const navigate = useNavigate()
   const { notify } = useNotification()
   const { data: ticket, loading, error, status, setData } = useApiData(agentService.getTicket, id)
   const [busy, setBusy] = useState(false)
@@ -80,13 +83,34 @@ export default function AgentTicketPage() {
     }
   }
 
-  const applyDraft = (suggestion) => {
-    setBody(suggestion.draftReply ?? '')
-    setCitedPassageId(suggestion.items[0]?.passageId ?? '')
+  // The agent chooses which suggested article to draft from
+  const applyDraft = (item) => {
+    setBody(buildDraft(ticket.student.fullName, user?.fullName ?? '', item.passageText))
+    setCitedPassageId(item.passageId)
     setReplyError(null)
+    document.getElementById('field-reply')?.focus()
   }
 
-  const reassign = (input) => run(() => agentService.reassign(ticket.id, input), 'Ticket reassigned.', keepSuggestion)
+  /**
+   * After a category correction or a reassignment the ticket may leave the agent's team.
+   * Then the agent can no longer work on it: go back to the queue and say where it went
+   * (instead of staying on a page whose actions would all be refused).
+   */
+  const afterMove = (updated, success) => {
+    const stillMine = hasAnyRole(user, ADMIN_ROLES) || updated.needsTriage
+      || updated.team?.id === user?.teamId || updated.agent?.id === user?.id
+    if (stillMine) {
+      keepSuggestion(updated)
+      notify(success)
+    } else {
+      notify(`Ticket #${updated.id} moved to ${updated.team?.name ?? 'another team'}.`)
+      navigate(ROUTES.queue, { replace: true })
+    }
+  }
+
+  const reassign = (input) => run(() => agentService.reassign(ticket.id, input), null, (u) => afterMove(u, 'Ticket reassigned.'))
+  const correctCategory = (categoryId) =>
+    run(() => agentService.correctCategory(ticket.id, categoryId), null, (u) => afterMove(u, 'Category corrected.'))
 
   return (
     <>
@@ -95,7 +119,7 @@ export default function AgentTicketPage() {
 
       {ticket.needsTriage && (
         <Alert severity="warning" sx={{ mb: 2 }}>
-          The AI was not confident about this ticket. Set the right category so it reaches the right team.
+          This ticket needs triage: set the right category so it reaches the right team.
         </Alert>
       )}
 
@@ -105,9 +129,11 @@ export default function AgentTicketPage() {
             <MessageThread ticket={ticket} viewer="staff" />
             {ticket.status !== 'Closed' && (
               <>
-                <SuggestionPanel suggestion={ticket.suggestion} busy={busy} onUseDraft={applyDraft}
-                  onRefresh={() => run(() => agentService.refreshSuggestion(ticket.id), 'New suggestion ready.', setSuggestion)}
-                  onRate={(isUseful, comment) => run(() => agentService.rateSuggestion(ticket.id, ticket.suggestion.id, { isUseful, comment: comment || null }), 'Thanks for the rating.', setSuggestion)} />
+                {ticket.aiEnabled && (
+                  <SuggestionPanel suggestion={ticket.suggestion} busy={busy} onUseDraft={applyDraft}
+                    onRefresh={() => run(() => agentService.refreshSuggestion(ticket.id), 'New suggestion ready.', setSuggestion)}
+                    onRate={(isUseful, comment) => run(() => agentService.rateSuggestion(ticket.id, ticket.suggestion.id, { isUseful, comment: comment || null }), 'Thanks for the rating.', setSuggestion)} />
+                )}
                 <ReplyBox body={body} onBodyChange={setBody} citedPassageId={citedPassageId} onCitedChange={setCitedPassageId}
                   sources={sources} busy={busy} error={replyError} onSend={send} />
               </>
@@ -121,15 +147,17 @@ export default function AgentTicketPage() {
             <TicketInfo ticket={ticket} showStudent>
               <TicketActions ticket={ticket} currentUserId={user?.id} busy={busy}
                 onClaim={() => run(() => agentService.claim(ticket.id), 'The ticket is assigned to you.', keepSuggestion)}
-                onCategory={(categoryId) => run(() => agentService.correctCategory(ticket.id, categoryId), 'Category corrected.', keepSuggestion)}
+                onCategory={correctCategory}
                 onUrgency={(urgencyId) => run(() => agentService.correctUrgency(ticket.id, urgencyId), 'Priority corrected.', keepSuggestion)}
                 onReassign={reassign}
                 onClose={() => run(() => agentService.close(ticket.id), 'Ticket closed.', keepSuggestion)} />
             </TicketInfo>
-            <Paper variant="outlined" sx={{ p: 2 }}>
-              <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 1 }}>AI classification</Typography>
-              <PredictionList predictions={ticket.predictions} />
-            </Paper>
+            {ticket.aiEnabled && (
+              <Paper variant="outlined" sx={{ p: 2 }}>
+                <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 1 }}>AI classification</Typography>
+                <PredictionList predictions={ticket.predictions} />
+              </Paper>
+            )}
             <Paper variant="outlined" sx={{ p: 2 }}>
               <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 1 }}>Files</Typography>
               <AttachmentList attachments={ticket.attachments} />

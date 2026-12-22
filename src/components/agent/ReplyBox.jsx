@@ -14,9 +14,9 @@ export default function ReplyBox({ body, onBodyChange, citedPassageId, onCitedCh
       <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 1 }}>Reply to the student</Typography>
       <Stack spacing={1.5}>
         <TextField id="field-reply" label="Reply" required multiline minRows={6} value={body} onChange={(e) => onBodyChange(e.target.value)}
-          error={!!error} helperText={error || 'The student sees this text and the cited source.'} disabled={busy} />
-        <TextField select label="Cited source" value={citedPassageId} onChange={(e) => onCitedChange(e.target.value)} disabled={busy}
-          helperText="Shown to the student under the reply">
+          error={!!error} helperText={error || 'The student receives this text only.'} disabled={busy} />
+        <TextField select label="Internal source (optional)" value={citedPassageId} onChange={(e) => onCitedChange(e.target.value)} disabled={busy}
+          helperText="Recorded for agents and admins only; never shown to the student">
           <MenuItem value="">No source</MenuItem>
           {sources.map((s) => <MenuItem key={s.passageId} value={s.passageId}>{s.articleTitle}</MenuItem>)}
         </TextField>

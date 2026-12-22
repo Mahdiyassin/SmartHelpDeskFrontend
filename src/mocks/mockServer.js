@@ -3,7 +3,7 @@
 // for the student and agent journeys. Data is kept in this browser's localStorage (key below) so it
 // survives reloads and sign-outs; resetDemoData() (link on the sign-in page) restores the sample data.
 import { AxiosError } from 'axios'
-import { DEMO_PASSWORD, SLA_HOURS, articles, categories, seedTickets, teams, urgencies, users } from './mockData'
+import { AI_ENABLED, DEMO_PASSWORD, SLA_HOURS, articles, categories, seedTickets, teams, urgencies, users } from './mockData'
 
 const LATENCY_MS = 350 // so loading states are visible in the demo
 const MODEL = 'keyword-1.0 (demo)'
@@ -115,7 +115,8 @@ function details(t, forAgent) {
     closedAt: t.status === 'Closed' ? t.updatedAt : null, createdAt: t.createdAt,
     attachments: t.attachments,
     messages: t.messages.map((m) => {
-      const cited = m.citedPassageId ? findPassage(m.citedPassageId) : null
+      // The knowledge base is internal: students never see the cited source
+      const cited = forAgent && m.citedPassageId ? findPassage(m.citedPassageId) : null
       return {
         id: m.id, senderId: m.senderId, senderName: userName(m.senderId), isFromStudent: m.senderId === t.studentId, body: m.body,
         citedSource: cited && { passageId: m.citedPassageId, articleId: cited.article.id, articleTitle: cited.article.title, sourceUrl: cited.article.sourceUrl, text: cited.text },
@@ -123,8 +124,9 @@ function details(t, forAgent) {
       }
     }),
     history: [...t.events].reverse().map((e) => ({ id: e.id, eventType: e.eventType, actorName: userName(e.actorId), oldValue: e.oldValue, newValue: e.newValue, createdAt: e.createdAt })),
-    predictions: forAgent ? predictions(t) : null,
-    suggestion: forAgent ? suggestion(t) : null,
+    predictions: forAgent && AI_ENABLED ? predictions(t) : [],
+    suggestion: forAgent && AI_ENABLED && t.status !== 'Closed' ? suggestion(t) : null,
+    aiEnabled: forAgent ? AI_ENABLED : false,
   }
 }
 
@@ -155,7 +157,7 @@ function suggestion(t, refresh = false) {
   const best = items[0]
   state.suggestions[t.id] = {
     id: t.id * 100 + (refresh ? Math.floor(Math.random() * 90) + 10 : 1), modelVersion: MODEL, hasSuggestion: items.length > 0,
-    draftReply: best ? `Hello ${student.fullName.split(' ')[0]},\n\n${best.passageText}\n\nSource: ${best.articleTitle} (${best.sourceUrl})` : null,
+    draftReply: best ? `Hello ${student.fullName.split(' ')[0]},\n\nThank you for contacting the University Smart Helpdesk.\n\n${best.passageText}\n\nBest regards,` : null,
     items, feedback: null, createdAt: now(),
   }
   return state.suggestions[t.id]
@@ -202,7 +204,7 @@ function agentTicket(user, id) {
   requireRole(user, isStaff)
   const ticket = byId(state.tickets, id)
   if (!ticket) fail(404, 'Ticket not found.', 'ticket_not_found')
-  if (!isAdmin(user) && ticket.teamId !== user.teamId && ticket.agentId !== user.id)
+  if (!isAdmin(user) && !ticket.needsTriage && ticket.teamId !== user.teamId && ticket.agentId !== user.id)
     fail(403, 'This ticket belongs to another team.', 'ticket_other_team')
   return ticket
 }
@@ -262,6 +264,7 @@ const routes = [
   // Master data lookups (dropdowns and filters)
   ['get', /^\/api\/teams\/lookup$/, () => teams.map(lookup)],
   ['get', /^\/api\/categories\/lookup$/, () => categories.map(lookup)],
+  ['get', /^\/api\/categories$/, () => categories.map((c) => ({ id: c.id, name: c.name, teamId: c.teamId, teamName: byId(teams, c.teamId).name, isActive: true }))],
   ['get', /^\/api\/urgencies\/lookup$/, () => urgencies.map(lookup)],
 
   // Student tickets (UC-02, UC-03, UC-04)
@@ -280,7 +283,9 @@ const routes = [
     if (!subject) errors.Subject = ['The Subject field is required.']
     if (!description) errors.Description = ['The Description field is required.']
     if (Object.keys(errors).length) validation(errors)
-    const { category, confidence, urgency } = classify(`${subject} ${description}`)
+    const { category, confidence, urgency } = AI_ENABLED
+      ? classify(`${subject} ${description}`)
+      : { category: null, confidence: 0, urgency: urgencies[1] }   // AI off: manual triage, default priority
     const ticket = {
       id: state.nextTicketId++, studentId: user.id, subject, description, status: 'Open',
       categoryId: category?.id ?? null, urgencyId: urgency.id, teamId: category?.teamId ?? 1, agentId: null,
@@ -288,7 +293,7 @@ const routes = [
     }
     addFiles(ticket, user, fileNames(body))
     addEvent(ticket, 'Created', user.id, null, 'Open')
-    addEvent(ticket, 'Classified', null, null, `${category?.name ?? 'Unclassified'} (${confidence.toFixed(2)})`)
+    if (AI_ENABLED) addEvent(ticket, 'Classified', null, null, `${category?.name ?? 'Unclassified'} (${confidence.toFixed(2)})`)
     state.tickets.push(ticket)
     return { status: 201, data: details(ticket, false) }
   }],
@@ -326,7 +331,7 @@ const routes = [
     requireRole(user, isStaff)
     const yes = (v) => v === true || v === 'true'
     const list = state.tickets
-      .filter((t) => isAdmin(user) ? (!query.teamId || t.teamId === Number(query.teamId)) : (t.teamId === user.teamId || t.agentId === user.id))
+      .filter((t) => isAdmin(user) ? (!query.teamId || t.teamId === Number(query.teamId)) : (t.needsTriage || t.teamId === user.teamId || t.agentId === user.id))
       .filter((t) => (query.status ? t.status === query.status : (yes(query.includeClosed) || t.status !== 'Closed')))
       .filter((t) => (!query.categoryId || t.categoryId === Number(query.categoryId)) && (!query.urgencyId || t.urgencyId === Number(query.urgencyId)))
       .filter((t) => (!yes(query.assignedToMe) || t.agentId === user.id) && (!yes(query.unassigned) || !t.agentId) && (!yes(query.needsTriage) || t.needsTriage))
@@ -400,11 +405,13 @@ const routes = [
     return details(t, true)
   }],
   ['post', /^\/api\/agent\/tickets\/(\d+)\/suggestion$/, ({ user, params }) => {
+    if (!AI_ENABLED) fail(400, 'AI suggestions are turned off.', 'ai_disabled')
     const t = agentTicket(user, params[0])
     suggestion(t, true)
     return details(t, true)
   }],
   ['post', /^\/api\/agent\/tickets\/(\d+)\/suggestions\/(\d+)\/feedback$/, ({ user, params, body }) => {
+    if (!AI_ENABLED) fail(400, 'AI suggestions are turned off.', 'ai_disabled')
     const t = agentTicket(user, params[0])
     const s = suggestion(t)
     s.feedback = { isUseful: !!body.isUseful, comment: body.comment || null, agentName: user.fullName, createdAt: now() }

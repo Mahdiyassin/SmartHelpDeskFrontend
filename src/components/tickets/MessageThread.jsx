@@ -36,7 +36,7 @@ export default function MessageThread({ ticket, viewer }) {
                 <Box sx={{ mt: 1.5, p: 1.5, borderRadius: 2, bgcolor: 'action.hover' }}>
                   <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 0.5 }}>
                     <MenuBookOutlinedIcon fontSize="small" color="primary" />
-                    <Typography variant="caption" sx={{ fontWeight: 600 }}>Source</Typography>
+                    <Typography variant="caption" sx={{ fontWeight: 600 }}>Internal source (staff only)</Typography>
                   </Stack>
                   <Link href={message.citedSource.sourceUrl} target="_blank" rel="noopener noreferrer" sx={{ fontWeight: 600 }}>
                     {message.citedSource.articleTitle}

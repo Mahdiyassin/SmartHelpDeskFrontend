@@ -11,8 +11,9 @@ import ThumbDownIcon from '@mui/icons-material/ThumbDown'
 import { formatPercent } from '../../services/format'
 
 /**
- * UC-07 Review AI suggestion: top articles with their scores and a draft reply.
- * "Use draft" copies it into the reply box (the agent edits and sends; the AI never sends).
+ * UC-07 Review AI suggestion: top articles with their scores. The agent chooses which one to draft from:
+ * "Use this answer" copies a draft built from that article into the reply box (the agent edits and sends;
+ * the AI never sends). Articles are internal: they are never shown to the student.
  */
 export default function SuggestionPanel({ suggestion, busy, onUseDraft, onRefresh, onRate }) {
   const [comment, setComment] = useState('')
@@ -50,12 +51,16 @@ export default function SuggestionPanel({ suggestion, busy, onUseDraft, onRefres
                 <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
                   {item.passageText}
                 </Typography>
+                <Button size="small" variant={item.rank === 1 ? 'contained' : 'outlined'} onClick={() => onUseDraft(item)} disabled={busy}
+                  sx={{ mt: 1 }} aria-label={`Use this answer: ${item.articleTitle}`}>
+                  Use this answer
+                </Button>
               </Box>
             ))}
           </Stack>
-          <Box>
-            <Button variant="contained" onClick={() => onUseDraft(suggestion)} disabled={busy}>Use draft reply</Button>
-          </Box>
+          <Typography variant="caption" color="text.secondary">
+            Choose the answer to draft from. The article and its link stay internal; the student only sees your reply.
+          </Typography>
         </Stack>
       )}
 
